@@ -1,0 +1,656 @@
+CAR PROJECT
+```{r}
+data <- read.csv("C:/Users/lvila/Desktop/Data Science/Car project.csv")
+head(data) #Muestra las primeras seis filas.
+str(data) #Muestra las variables y sus tipos de datos.
+summary(data) #Muestra un resumen estadístico.
+dim(data) #Muestra la cantidad de filas y columnas.
+```
+```{r}
+colSums(is.na(data)) #identifica los valores faltantes.
+```
+```{r}
+library(readr)
+
+data$engine <- parse_number(as.character(data$engine))
+
+data$max_power <- parse_number(as.character(data$max_power),
+                               na = c("", "NA", "bhp"))
+data$mileage <- parse_number(as.character(data$mileage))
+class(data$engine)
+class(data$max_power)
+class(data$mileage)
+colSums(is.na(data))
+head(data)
+``` 
+The reason why we have now Engine and max_power duplicates or is.na(data) 
+```{r}
+mean(data$selling_price, na.rm = TRUE)
+```
+The average selling price of the cars is 638,271.8.
+This value represents the average price of all cars
+included in the dataset.
+```{r}
+median(data$selling_price, na.rm = TRUE)
+```
+The median selling price is 450,000.
+At least half of the cars have a selling price of
+450,000 or less. The higher mean suggests that
+expensive cars are increasing the average price.
+```{r}
+sd(data$selling_price, na.rm = TRUE)
+```
+The high standard deviation indicates that there
+is a considerable difference between car prices
+in the dataset.
+```{r}
+cor(data$km_driven, data$selling_price,
+    use = "complete.obs")
+```
+There is a weak negative correlation between
+kilometers driven and selling price. Cars with
+more kilometers tend to have lower selling prices,
+but other factors may also influence their price.
+```{r}
+library(ggplot2)
+ggplot(data, aes(x = selling_price)) +
+  geom_histogram(bins = 30, fill = "steelblue",
+                 color = "black") +
+  labs(title = "Distribution of Car Selling Prices",
+       x = "Selling Price",
+       y = "Frequency") +
+  theme_minimal()
+```
+Most of the cars in the dataset are concentrated
+in the lower price ranges. There are fewer cars
+with very high prices, which explains why the
+mean is higher than the median.
+```{r}
+ggplot(data, aes(x = km_driven, y = selling_price)) +
+  geom_point(color = "steelblue", alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  labs(title = "Kilometers Driven vs Selling Price",
+       x = "Kilometers Driven",
+       y = "Selling Price") +
+  theme_minimal()
+```
+The graph shows a negative relationship between
+kilometers driven and selling price. Cars with
+more kilometers tend to have lower prices.
+However, other characteristics of the cars
+may also influence their selling price.
+```{r}
+ggplot(data, aes(x = km_driven, y = selling_price)) +
+  geom_point(color = "steelblue", alpha = 0.3) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  coord_cartesian(xlim = c(0, 300000),
+                  ylim = c(0, 3000000)) +
+  scale_x_continuous(labels = scales::comma) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(title = "Kilometers Driven vs Selling Price",
+       x = "Kilometers Driven",
+       y = "Selling Price") +
+  theme_minimal()
+```
+The graph was zoomed in to better visualize
+the majority of the data without removing outliers.
+```{r}
+ggplot(data, aes(x = transmission, y = selling_price,
+                 fill = transmission)) +
+  geom_boxplot() +
+  scale_y_continuous(labels = scales::comma) +
+  labs(title = "Selling Price by Transmission",
+       x = "Transmission Type",
+       y = "Selling Price") +
+  theme_minimal()
+```
+The boxplot shows that automatic cars generally
+have higher selling prices than manual cars.
+Automatic cars also show a wider range of prices.
+This suggests that transmission type may be
+related to the selling price of a car.
+```{r}
+ggplot(data, aes(x = fuel, fill = fuel)) +
+  geom_bar(color = "black") +
+  labs(title = "Number of Cars by Fuel Type",
+       x = "Fuel Type",
+       y = "Number of Cars") +
+  theme_minimal()
+```
+The graph shows that Diesel and Petrol are the
+most common fuel types in the dataset, while
+CNG and LPG are less common. This means that
+most of our analysis will be based on Diesel
+and Petrol cars.
+```{r}
+knn_data <- data[, c("transmission",
+                     "year",
+                     "selling_price",
+                     "km_driven",
+                     "engine",
+                     "max_power",
+                     "fuel",
+                     "seats")]
+knn_data$transmission <- factor(knn_data$transmission)
+knn_data$fuel <- factor(knn_data$fuel)
+str(knn_data)
+head(knn_data)
+dim(knn_data)
+colSums(is.na(knn_data))
+table(knn_data$transmission)
+```
+```{r}
+# Remove missing values from the KNN dataset
+knn_data <- na.omit(knn_data)
+
+colSums(is.na(knn_data))
+dim(knn_data)
+knn_data <- unique(knn_data)
+dim(knn_data)
+```
+```{r}
+knn_data$car_age <- 2020 - knn_data$year
+```
+We are taking for reference year 2020 to get the values closer for car_age
+```{r}
+knn_data$power_ratio <- knn_data$max_power /
+                        knn_data$engine
+```
+we are creating a new column value name power_ratio so we can have more data to use and maybe would help to distinguish different cars
+on the model
+```{r}
+knn_data$log_price <- log1p(knn_data$selling_price)
+```
+
+```{r}
+head(knn_data)
+str(knn_data)
+dim(knn_data)
+sum(!is.finite(knn_data$power_ratio))
+sum(!is.finite(knn_data$log_price))
+```
+```{r}
+library(caret)
+
+set.seed(123)
+
+index <- createDataPartition(
+  knn_data$transmission,
+  p = 0.8,
+  list = FALSE
+)
+
+train_data <- knn_data[index, ]
+test_data <- knn_data[-index, ]
+```
+
+```{r}
+dim(knn_data)
+dim(train_data)
+dim(test_data)
+
+prop.table(table(knn_data$transmission))
+prop.table(table(train_data$transmission)) * 100
+prop.table(table(test_data$transmission)) * 100
+```
+```{r}
+# One-Hot Encoding
+encoder <- dummyVars(~ fuel,
+                     data = train_data,
+                     fullRank = FALSE)
+
+train_fuel <- predict(encoder, newdata = train_data)
+test_fuel <- predict(encoder, newdata = test_data)
+head(train_fuel, 10)
+
+fuel_comparison <- data.frame(
+  fuel = train_data$fuel,
+  train_fuel
+)
+
+head(fuel_comparison, 10)
+```
+```{r}
+View(fuel_comparison)
+```
+```{r}
+train_encoded <- cbind(
+  train_data[, names(train_data) != "fuel"],
+  train_fuel
+)
+
+test_encoded <- cbind(
+  test_data[, names(test_data) != "fuel"],
+  test_fuel
+)
+head(train_encoded)
+str(train_encoded)
+
+dim(train_encoded)
+dim(test_encoded)
+```
+```{r}
+# Original model
+train_original <- train_encoded[, 
+  !names(train_encoded) %in% 
+    c("car_age", "power_ratio", "log_price")]
+
+test_original <- test_encoded[, 
+  !names(test_encoded) %in% 
+    c("car_age", "power_ratio", "log_price")]
+
+```
+```{r}
+# Feature engineering model
+train_improved <- train_encoded[, 
+  !names(train_encoded) %in% 
+    c("year", "selling_price")]
+
+test_improved <- test_encoded[, 
+  !names(test_encoded) %in% 
+    c("year", "selling_price")]
+```
+```{r}
+preProcess = c("center", "scale")
+dim(train_original)
+dim(test_original)
+
+dim(train_improved)
+dim(test_improved)
+```
+```{r}
+# Hyperparameter tuning
+knn_grid <- expand.grid(
+  k = seq(1, 31, by = 2)
+)
+
+print(knn_grid)
+```
+We are using odd numbers to prevent binary classification
+```{r}
+#cross validation
+set.seed(123)
+
+folds <- createFolds(
+  train_original$transmission,
+  k = 5,
+  returnTrain = TRUE
+)
+
+train_control <- trainControl(
+  method = "cv", #cross validation
+  number = 5, #divide in 5 groups
+  index = folds #allows to use in both models  
+)
+```
+cross validation uses the identity of the 5x5 matrix to validate the results 
+```{r}
+# Original KNN model
+set.seed(123)
+
+knn_original <- train(
+  transmission ~ .,
+  data = train_original,
+  method = "knn",
+  trControl = train_control,
+  tuneGrid = knn_grid,
+  preProcess = c("zv", "center", "scale"),
+  metric = "Accuracy"
+)
+
+print(knn_original)
+```
+```{r}
+plot(knn_original)
+knn_original$bestTune
+knn_original$results
+```
+```{r}
+# KNN with feature engineering
+set.seed(123)
+
+knn_improved <- train(
+  transmission ~ .,
+  data = train_improved,
+  method = "knn",
+  trControl = train_control,
+  tuneGrid = knn_grid,
+  preProcess = c("zv", "center", "scale"),
+  metric = "Accuracy"
+)
+
+print(knn_improved)
+```
+```{r}
+data = train_improved
+plot(knn_improved)
+
+knn_improved$bestTune
+```
+```{r}
+# Compare cross-validation accuracy
+max(knn_original$results$Accuracy) * 100
+
+max(knn_improved$results$Accuracy) * 100
+```
+```{r}
+# Predictions using the original KNN model
+predictions <- predict(knn_original,
+                       newdata = test_original)
+
+head(predictions)
+```
+```{r}
+# Confusion matrix
+cm <- confusionMatrix(
+  predictions,
+  test_original$transmission,
+  positive = "Manual"
+)
+
+print(cm)
+```
+For this project, I used K-Nearest Neighbors to predict whether a car has a manual or automatic transmission. I applied one-hot encoding, feature scaling, feature engineering, and hyperparameter tuning using 5-fold cross-validation. The original model achieved the best cross-validation accuracy of 94.01% with K = 17, while the feature engineering model achieved 93.99%. The original model obtained a final testing accuracy of 93.24%. However, the confusion matrix showed that the model was better at predicting manual cars than automatic cars due to the imbalance between the two categories.
+```{r}
+# Diesel classification dataset
+diesel_data <- read.csv("C:/Users/lvila/Desktop/Data Science/Car project.csv")
+diesel_data <- diesel_data[, c("fuel",
+                              "year",
+                              "selling_price",
+                              "km_driven",
+                              "engine",
+                              "max_power",
+                              "transmission",
+                              "seats")]
+```
+```{r}
+library(readr)
+
+diesel_data$engine <- parse_number(
+  as.character(diesel_data$engine))
+
+diesel_data$max_power <- parse_number(
+  as.character(diesel_data$max_power),
+  na = c("", "NA", "bhp"))
+head(diesel_data)
+str(diesel_data)
+dim(diesel_data)
+#we are getting again the values without their characters assing not taking mileage this time
+```
+
+```{r}
+# Create the new target variable
+diesel_data$diesel <- ifelse(
+  diesel_data$fuel == "Diesel",
+  "Diesel",
+  "Non-Diesel"
+)
+```
+This works in the way that if is not diessel we got a FALSE output, if it's diesel we got a TRUE output
+```{r}
+table(diesel_data$fuel, diesel_data$diesel)
+```
+The table show us the code is working and we can continue
+```{r}
+diesel_data$fuel <- NULL
+#we eliminated the table of fuel now that we dont need it, better for organization
+```
+```{r}
+diesel_data$diesel <- factor(diesel_data$diesel)
+
+diesel_data$transmission <- factor(
+  diesel_data$transmission
+)
+```
+```{r}
+diesel_data <- na.omit(diesel_data)
+colSums(is.na(diesel_data))
+dim(diesel_data)
+```
+```{r}
+#future engineering
+diesel_data$car_age <- 2020 - diesel_data$year
+diesel_data$power_ratio <- diesel_data$max_power /
+                           diesel_data$engine
+diesel_data$log_price <- log1p(diesel_data$selling_price)
+diesel_data$km_per_year <- diesel_data$km_driven /
+                           (diesel_data$car_age + 1)
+```
+```{r}
+head(diesel_data)
+str(diesel_data)
+dim(diesel_data)
+
+colSums(is.na(diesel_data))
+
+sum(!is.finite(diesel_data$power_ratio))
+sum(!is.finite(diesel_data$log_price))
+sum(!is.finite(diesel_data$km_per_year))
+```
+```{r}
+# Group cars with identical predictors
+group_id <- with(diesel_data,
+  paste(year, selling_price, km_driven,
+        engine, max_power, transmission,
+        seats, sep = "_")
+)
+
+head(group_id)
+```
+Now we a different approach we are using 
+is getting the unique ID's so we dont have
+the same data on training and testing data
+```{r}
+# Grouped training and testing split
+set.seed(123)
+
+groups <- unique(group_id)
+
+train_groups <- sample(
+  groups,
+  size = floor(0.8 * length(groups))
+)
+
+diesel_train <- diesel_data[group_id %in% train_groups, ]
+
+diesel_test <- diesel_data[!group_id %in% train_groups, ]
+```
+```{r}
+dim(diesel_data)
+dim(diesel_train)
+dim(diesel_test)
+
+nrow(diesel_train) / nrow(diesel_data) * 100
+
+nrow(diesel_test) / nrow(diesel_data) * 100
+
+prop.table(table(diesel_train$diesel)) * 100
+prop.table(table(diesel_test$diesel)) * 100
+nrow(diesel_train) + nrow(diesel_test) == nrow(diesel_data)
+```
+We verify that we got the 80 and 20 percent 
+for the train and testing data
+```{r}
+length(intersect(
+  group_id[group_id %in% train_groups],
+  group_id[!group_id %in% train_groups]
+))
+```
+we observe that the ID's are not repetting on the training and testing data so
+we have an evenly split data for this
+```{r}
+library(caret)
+
+# One-Hot Encoding
+diesel_encoder <- dummyVars(
+  ~ transmission,
+  data = diesel_train,
+  fullRank = FALSE
+)
+
+diesel_train_trans <- predict(
+  diesel_encoder, newdata = diesel_train
+)
+
+diesel_test_trans <- predict(
+  diesel_encoder, newdata = diesel_test
+)
+head(diesel_train_trans, 10)
+head(diesel_test_trans, 10)
+```
+```{r}
+# Combine training data
+diesel_train_encoded <- cbind(
+  diesel_train[, names(diesel_train) != "transmission"],
+  diesel_train_trans
+)
+
+# Combine testing data
+diesel_test_encoded <- cbind(
+  diesel_test[, names(diesel_test) != "transmission"],
+  diesel_test_trans
+)
+```
+```{r}
+head(diesel_train_encoded)
+colSums(is.na(diesel_train_encoded))
+colSums(is.na(diesel_test_encoded))
+```
+```{r}
+# Original model
+diesel_train_original <- diesel_train_encoded[,
+  !names(diesel_train_encoded) %in%
+    c("car_age", "power_ratio", "log_price", "km_per_year")]
+
+diesel_test_original <- diesel_test_encoded[,
+  !names(diesel_test_encoded) %in%
+    c("car_age", "power_ratio", "log_price", "km_per_year")]
+
+# Feature engineering model
+diesel_train_improved <- diesel_train_encoded[,
+  !names(diesel_train_encoded) %in%
+    c("year", "selling_price")]
+
+diesel_test_improved <- diesel_test_encoded[,
+  !names(diesel_test_encoded) %in%
+    c("year", "selling_price")]
+head(diesel_test_encoded)
+head(diesel_test_original)
+head(diesel_test_improved)
+```
+```{r}
+# Hyperparameter tuning
+diesel_grid <- expand.grid(
+  k = seq(1, 31, by = 2)
+)
+
+print(diesel_grid)
+```
+```{r}
+# Grouped cross-validation
+set.seed(123)
+
+diesel_train_groups <- group_id[
+  group_id %in% train_groups
+]
+
+diesel_folds <- groupKFold(
+  diesel_train_groups,
+  k = 5
+)
+
+diesel_control <- trainControl(
+  method = "cv",
+  number = 5,
+  index = diesel_folds
+)
+```
+```{r}
+# Original Diesel KNN model
+set.seed(123)
+
+knn_diesel_original <- train(
+  diesel ~ .,
+  data = diesel_train_original,
+  method = "knn",
+  trControl = diesel_control,
+  tuneGrid = diesel_grid,
+  preProcess = c("zv", "center", "scale"),
+  metric = "Accuracy"
+)
+
+print(knn_diesel_original)
+```
+```{r}
+plot(knn_diesel_original)
+
+knn_diesel_original$bestTune
+
+knn_diesel_original$results
+```
+```{r}
+# Diesel KNN with feature engineering
+set.seed(123)
+
+knn_diesel_improved <- train(
+  diesel ~ .,
+  data = diesel_train_improved,
+  method = "knn",
+  trControl = diesel_control,
+  tuneGrid = diesel_grid,
+  preProcess = c("zv", "center", "scale"),
+  metric = "Accuracy"
+)
+
+print(knn_diesel_improved)
+```
+```{r}
+plot(knn_diesel_improved)
+
+knn_diesel_improved$bestTune
+
+knn_diesel_improved$results
+```
+```{r}
+# Original model accuracy
+max(knn_diesel_original$results$Accuracy) * 100
+
+# Feature engineering model accuracy
+max(knn_diesel_improved$results$Accuracy) * 100
+```
+```{r}
+diesel_results <- rbind(
+  data.frame(knn_diesel_original$results,
+             Model = "Original"),
+  data.frame(knn_diesel_improved$results,
+             Model = "Feature Engineering")
+)
+
+ggplot(diesel_results, aes(x = k, y = Accuracy,
+                           color = Model)) +
+  geom_line() +
+  geom_point() +
+  labs(title = "Diesel KNN Model Comparison",
+       x = "Number of Neighbors (K)",
+       y = "Accuracy") +
+  theme_minimal()
+```
+```{r}
+# Predictions using testing data
+diesel_predictions <- predict(
+  knn_diesel_improved,
+  newdata = diesel_test_improved
+)
+
+head(diesel_predictions)
+```
+```{r}
+# Diesel confusion matrix
+diesel_cm <- confusionMatrix(
+  diesel_predictions,
+  diesel_test_improved$diesel,
+  positive = "Diesel"
+)
+
+print(diesel_cm)
+```
