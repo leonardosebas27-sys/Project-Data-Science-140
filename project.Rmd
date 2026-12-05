@@ -123,6 +123,30 @@ CNG and LPG are less common. This means that
 most of our analysis will be based on Diesel
 and Petrol cars.
 ```{r}
+library(dplyr)
+
+data %>%
+  group_by(fuel) %>%
+  summarise(
+    Count = sum(!is.na(selling_price)),
+    Mean = mean(selling_price, na.rm = TRUE),
+    Median = median(selling_price, na.rm = TRUE),
+    SD = sd(selling_price, na.rm = TRUE),
+    Minimum = min(selling_price, na.rm = TRUE),
+    Maximum = max(selling_price, na.rm = TRUE)
+  )
+data %>%
+  group_by(transmission) %>%
+  summarise(
+    Count = sum(!is.na(selling_price)),
+    Mean = mean(selling_price, na.rm = TRUE),
+    Median = median(selling_price, na.rm = TRUE),
+    SD = sd(selling_price, na.rm = TRUE),
+    Minimum = min(selling_price, na.rm = TRUE),
+    Maximum = max(selling_price, na.rm = TRUE)
+  )
+```
+```{r}
 knn_data <- data[, c("transmission",
                      "year",
                      "selling_price",
@@ -212,6 +236,16 @@ head(fuel_comparison, 10)
 ```
 ```{r}
 View(fuel_comparison)
+library(ggplot2)
+
+ggplot(train_data, aes(x = fuel, y = selling_price, fill = fuel)) +
+  geom_boxplot() +
+  labs(title = "Selling Price by Fuel Type",
+       x = "Fuel Type",
+       y = "Selling Price") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
 ```
 ```{r}
 train_encoded <- cbind(
@@ -229,6 +263,7 @@ str(train_encoded)
 dim(train_encoded)
 dim(test_encoded)
 ```
+
 ```{r}
 # Original model
 train_original <- train_encoded[, 
@@ -301,7 +336,7 @@ knn_original <- train(
 print(knn_original)
 ```
 ```{r}
-plot(knn_original)
+plot(knn_original, lwd=4)
 knn_original$bestTune
 knn_original$results
 ```
@@ -323,7 +358,7 @@ print(knn_improved)
 ```
 ```{r}
 data = train_improved
-plot(knn_improved)
+plot(knn_improved, lwd=4)
 
 knn_improved$bestTune
 ```
